@@ -1,10 +1,13 @@
 #include <algorithm>
+#include <cctype>
 #include <charconv>
+#include <cstddef>
 #include <fcntl.h>
 #include <filesystem>
 #include <iostream>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <unordered_map>
@@ -78,6 +81,8 @@ public:
 			auto [ptr, ec] = std::from_chars(temp_str.data(), temp_str.data() + temp_str.size(), temp);
 			if (ec ==  std::errc()) {
 			*/
+			// add check for city being whitespaces, if it is so, ignore the entry
+			if (is_whitespace(city))continue;
 			temp = parse_number(temp_str.data(), temp_str.data() + temp_str.size());
 			auto it = _data.find(city);
 			if (it == _data.end()) {
@@ -111,22 +116,37 @@ public:
 
 	~BRC() {
 	    // unmap the mapping
-		int munmap_ret = munmap(map_file_ptr, size);
-		if (munmap_ret != 0 ) {
-		    std::cerr << "Failed to unmap file\n";
+		if (map_file_ptr != nullptr) {
+		    int munmap_ret = munmap(map_file_ptr, size);
+		    if (munmap_ret != 0 ) {
+		        std::cerr << "Failed to unmap file\n";
+		    }
+			map_file_ptr = nullptr;
 		}
-		map_file_ptr = nullptr;
-		int file_close_ret = close(fd);
-		if (file_close_ret != 0) {
-		    std::cerr << "Failed to close file\n";
+		if (fd > -1){
+			int file_close_ret = close(fd);
+			if (file_close_ret != 0) {
+		        std::cerr << "Failed to close file\n";
+			}
+			fd = -1;
 		}
 	}
 private:
 	std::string _file;
-	int fd;
-	unsigned long size;
-	void * map_file_ptr;
+	int fd = -1;
+	unsigned long size = 0;
+	void * map_file_ptr = nullptr;
 
+	bool is_whitespace(std::string_view arr) {
+	    bool ret = true;
+		for(auto i:arr) {
+		    if (std::isalpha(i)) {
+				ret = false;
+				break;
+		    }
+		}
+	    return ret;
+	}
 	std::unordered_map<std::string_view, LocationData> _data;
 };
 
