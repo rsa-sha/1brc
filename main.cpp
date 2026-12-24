@@ -6,6 +6,7 @@
 #include <limits>
 #include <string>
 #include <sys/mman.h>
+#include <unistd.h>
 #include <unordered_map>
 #include <vector>
 
@@ -27,8 +28,8 @@ inline int parse_number(const char *st, const char *end) {
 struct LocationData {
 	int	min = std::numeric_limits<int>::max();
 	int	max = std::numeric_limits<int>::lowest();
-	int	tot = 0;
 	int	count = 0;
+	long long int tot = 0;
 
 	inline void update (int temp) {
 		min = std::min(min, temp);
@@ -55,9 +56,9 @@ public:
 		char *file_data = static_cast<char *>(
 				mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0)
 				);
-		if (!file_data) {
+		if (file_data == MAP_FAILED) {
 			std::cerr << "Failed to mmap file\n";
-			return 1;
+			return -1;
 		}
 		char *p = file_data;
 		char *e = file_data + size;
@@ -85,6 +86,17 @@ public:
 			}
 			it->second.update(temp);
 			//}
+		}
+		// unmap the mapping
+		int munmap_ret = munmap(nullptr, size);
+		if (munmap_ret != 0 ) {
+		    std::cerr << "Failed to unmap file\n";
+			return munmap_ret;
+		}
+		int file_close_ret = close(fd);
+		if (file_close_ret != 0) {
+		    std::cerr << "Failed to close file\n";
+			return file_close_ret;
 		}
 		return 0;
 	}
@@ -120,7 +132,7 @@ int main(int argc, char *argv[]) {
 	if (argc >= 2)
 		name = argv[1];
 	if (argc > 2 || (argc==2 && name=="help")) {
-		std::cout<< "USAGE: " << argv[0] << " <measurements_file>\n"; 
+		std::cout<< "USAGE: " << argv[0] << " <measurements_file>\n";
 		return ret_code;
 	}
 	if (argc == 1)
