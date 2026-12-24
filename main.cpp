@@ -28,8 +28,8 @@ inline int parse_number(const char *st, const char *end) {
 struct LocationData {
 	int	min = std::numeric_limits<int>::max();
 	int	max = std::numeric_limits<int>::lowest();
-	int	count = 0;
 	long long int tot = 0;
+	int	count = 0;
 
 	inline void update (int temp) {
 		min = std::min(min, temp);
@@ -47,19 +47,19 @@ public:
 
 	int parse() {
 		// Read file by batched lines
-		int fd = open(_file.c_str(), O_RDONLY);
+		fd = open(_file.c_str(), O_RDONLY);
 		if (fd == -1) {
 			std::cerr << "Failed to open file\n";
 			return -1;
 		}
-		auto size = std::filesystem::file_size(_file);
-		char *file_data = static_cast<char *>(
-				mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0)
-				);
+		size = std::filesystem::file_size(_file);
+		map_file_ptr = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
+		char *file_data = static_cast<char *>(map_file_ptr);
 		if (file_data == MAP_FAILED) {
 			std::cerr << "Failed to mmap file\n";
 			return -1;
 		}
+		//char *map_ptr = file_data;
 		char *p = file_data;
 		char *e = file_data + size;
 		while (p < e) {
@@ -87,17 +87,6 @@ public:
 			it->second.update(temp);
 			//}
 		}
-		// unmap the mapping
-		int munmap_ret = munmap(nullptr, size);
-		if (munmap_ret != 0 ) {
-		    std::cerr << "Failed to unmap file\n";
-			return munmap_ret;
-		}
-		int file_close_ret = close(fd);
-		if (file_close_ret != 0) {
-		    std::cerr << "Failed to close file\n";
-			return file_close_ret;
-		}
 		return 0;
 	}
 
@@ -119,8 +108,24 @@ public:
 			std::cout << "City: " << city << " | Min -> " << location.min/10.0 << " | Max -> " << location.max/10.0 << " | Avg -> " << (location.tot / 10.0f) / location.count <<"\n";
 		}
 	}
+
+	~BRC() {
+	    // unmap the mapping
+		int munmap_ret = munmap(map_file_ptr, size);
+		if (munmap_ret != 0 ) {
+		    std::cerr << "Failed to unmap file\n";
+		}
+		map_file_ptr = nullptr;
+		int file_close_ret = close(fd);
+		if (file_close_ret != 0) {
+		    std::cerr << "Failed to close file\n";
+		}
+	}
 private:
 	std::string _file;
+	int fd;
+	unsigned long size;
+	void * map_file_ptr;
 
 	std::unordered_map<std::string_view, LocationData> _data;
 };
