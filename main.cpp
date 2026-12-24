@@ -56,7 +56,9 @@ public:
 			return -1;
 		}
 		size = std::filesystem::file_size(_file);
-		map_file_ptr = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
+		void *local_file_ptr = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
+		if (local_file_ptr == MAP_FAILED)return -1;
+		map_file_ptr = local_file_ptr;
 		char *file_data = static_cast<char *>(map_file_ptr);
 		if (file_data == MAP_FAILED) {
 			std::cerr << "Failed to mmap file\n";
@@ -67,7 +69,8 @@ public:
 		char *e = file_data + size;
 		while (p < e) {
 			// parse city
-			while (*p == '\n')++p;
+			while (p < e && *p == '\n')++p;
+			if (p >= e) break;
 			char *st = p;
 			while (p < e && *p != ';')++p;
 			std::string_view city(st, p-st);
@@ -116,7 +119,7 @@ public:
 
 	~BRC() {
 	    // unmap the mapping
-		if (map_file_ptr != nullptr) {
+		if (map_file_ptr != nullptr && map_file_ptr != MAP_FAILED) {
 		    int munmap_ret = munmap(map_file_ptr, size);
 		    if (munmap_ret != 0 ) {
 		        std::cerr << "Failed to unmap file\n";
